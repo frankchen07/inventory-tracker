@@ -1,3 +1,5 @@
+import { safeNextPath } from "@/lib/safe-next";
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -11,7 +13,7 @@ export default async function LoginPage({
       <p className="mt-1 text-sm text-zinc-500">Enter the shared passphrase to continue.</p>
 
       <form action="/api/login" method="POST" className="mt-6 flex flex-col gap-3">
-        <input type="hidden" name="next" value={next ?? "/"} />
+        <input type="hidden" name="next" value={safeNextPath(next)} />
         <input
           type="password"
           name="passphrase"

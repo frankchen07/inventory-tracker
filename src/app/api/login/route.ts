@@ -1,12 +1,6 @@
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-next";
 import { COOKIE_NAME, SESSION_MAX_AGE_SECONDS, createSessionToken, safeEqual, sessionSecret } from "@/lib/auth";
-
-function safeNextPath(value: FormDataEntryValue | null): string {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
-    return "/";
-  }
-  return value;
-}
 
 export async function POST(request: Request) {
   const formData = await request.formData();
