@@ -12,7 +12,7 @@ import type { BuyList } from "@/lib/types";
 
 const SHEET = "https://docs.google.com/spreadsheets/d/abc/edit";
 const list: BuyList = {
-  low: [{ item: "8 oz paper cup", supplier: "costco", countText: "7 sleeves", countDate: "2026-11-10", boughtSince: [] }],
+  low: [{ item: "8 oz paper cup", supplier: "costco", countText: "7 sleeves", countDate: "2026-11-10" }],
   handAdded: [],
   needsReview: [{ item: "oat milk", problem: `can't read the count "lots"` }],
 };
@@ -70,18 +70,11 @@ test("AC-2: an empty buy list says nothing to buy, with no store groups", () => 
   assert.ok(!html.includes("<section"), "no store groups");
 });
 
-test("AC-10: a bought row shows a hidden check icon, a muted name and the bought line", () => {
-  const html = buyListHtml({
-    low: [{ item: "12 oz paper cup", supplier: "costco", countText: "10 sleeves", countDate: "2026-11-10", boughtSince: [{ date: "2026-11-12", quantity: "2 boxes" }] }],
-    handAdded: [],
-    needsReview: [],
-  });
-  const row = html.match(/<li[^>]*>.*?<\/li>/)![0];
-  assert.match(row, /<svg[^>]*aria-hidden="true"/);
-  assert.match(row, /class="[^"]*text-zinc-600[^"]*"><svg/, "name is muted");
-  assert.ok(row.includes("12 oz paper cup"));
-  assert.ok(row.includes("Bought Nov 12 · 2 boxes"));
-  assert.ok(row.includes("10 sleeves"));
+test("AC-9: a low row shows its count as remaining, with no icon", () => {
+  const row = buyListHtml(list).match(/<li[^>]*>.*?<\/li>/)![0];
+  assert.ok(row.includes("8 oz paper cup"));
+  assert.ok(row.includes("7 sleeves remaining"));
+  assert.ok(!row.includes("<svg"));
 });
 
 const monthRow = (month: string, label: string, soFar: boolean): MonthRow => ({

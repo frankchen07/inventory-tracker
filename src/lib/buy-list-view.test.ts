@@ -3,30 +3,20 @@ import assert from "node:assert/strict";
 import { buildBuyListView } from "@/lib/buy-list-view";
 import type { BuyList, LowItem } from "@/lib/types";
 
-const low = (item: string, supplier: string, countText = "1 box", countDate = "2026-11-10", bought: LowItem["boughtSince"] = []): LowItem => ({
-  item,
-  supplier,
-  countText,
-  countDate,
-  boughtSince: bought,
-});
+const low = (item: string, supplier: string, countText = "1 box", countDate = "2026-11-10"): LowItem => ({ item, supplier, countText, countDate });
 const hand = (item: string, supplier = "", inCatalog = true, added = "2026-11-18") => ({ item, supplier, added, inCatalog });
 const empty: BuyList = { low: [], handAdded: [], needsReview: [] };
 
-test("AC-1: headline counts to-buy items and bought items", () => {
+test("AC-1: headline counts low and hand-added items", () => {
   const list: BuyList = {
-    low: [
-      ...Array.from({ length: 9 }, (_, i) => low(`item ${i}`, "costco")),
-      low("a", "costco", "1 box", "2026-11-10", [{ date: "2026-11-12", quantity: "2 boxes" }]),
-      low("b", "amazon", "1 box", "2026-11-10", [{ date: "2026-11-12", quantity: "1 box" }]),
-    ],
+    low: Array.from({ length: 9 }, (_, i) => low(`item ${i}`, i % 2 ? "costco" : "amazon")),
     handAdded: [hand("trash bags"), hand("paper towels"), hand("q-tip pads", "target")],
     needsReview: [],
   };
-  assert.equal(buildBuyListView(list, "2026-11-10", "2026-11-12").headline, "12 items to buy · 2 items already bought");
+  assert.equal(buildBuyListView(list, "2026-11-10", "2026-11-12").headline, "12 items to buy");
 });
 
-test("AC-2: headline drops the bought part when nothing is bought, and an empty list has no groups", () => {
+test("AC-2: one item says item, and an empty list has no groups", () => {
   const list: BuyList = { ...empty, low: [low("ice", "costco")] };
   assert.equal(buildBuyListView(list, "2026-11-10", "2026-11-12").headline, "1 item to buy");
   const view = buildBuyListView(empty, "2026-11-10", "2026-11-12");
@@ -65,8 +55,8 @@ test("AC-6: items group by supplier case-insensitively, with status and a no-sup
   const list: BuyList = {
     low: [
       low("8 oz paper cup", "costco"),
-      low("12 oz paper cup", "Costco", "10 sleeves", "2026-11-10", [{ date: "2026-11-12", quantity: "2 boxes" }]),
-      low("4 oz paper cup", "amazon", "1 sleeve", "2026-11-10", [{ date: "2026-11-12", quantity: "1 box" }]),
+      low("12 oz paper cup", "Costco", "10 sleeves"),
+      low("4 oz paper cup", "amazon", "1 sleeve"),
     ],
     handAdded: [hand("trash bags", "", false)],
     needsReview: [],
@@ -75,70 +65,42 @@ test("AC-6: items group by supplier case-insensitively, with status and a no-sup
   assert.deepEqual(
     groups.map((g) => [g.title, g.status, g.rows.length]),
     [
-      ["Costco", "1 item to buy", 2],
+      ["Amazon", "1 item to buy", 1],
+      ["Costco", "2 items to buy", 2],
       ["No supplier yet", "1 item to buy", 1],
-      ["Amazon", "all bought", 1],
     ],
   );
 });
 
-test("AC-7: groups with to-buy items come first alphabetically, then no supplier, then all-bought groups", () => {
-  const bought = [{ date: "2026-11-12", quantity: "1 box" }];
+test("AC-7: named groups come first alphabetically, then no supplier", () => {
   const list: BuyList = {
-    low: [
-      low("x", "zeta"),
-      low("y", "Espresso parts", "1 box", "2026-11-10", bought),
-      low("z", "amazon", "1 box", "2026-11-10", bought),
-      low("w", "costco"),
-    ],
+    low: [low("x", "zeta"), low("y", "Espresso parts"), low("z", "amazon"), low("w", "costco")],
     handAdded: [hand("trash bags"), hand("q-tip pads", "target")],
     needsReview: [],
   };
   assert.deepEqual(
     buildBuyListView(list, "2026-11-10", "2026-11-12").groups.map((g) => g.title),
-    ["Costco", "Target", "Zeta", "No supplier yet", "Amazon", "Espresso parts"],
+    ["Amazon", "Costco", "Espresso parts", "Target", "Zeta", "No supplier yet"],
   );
 });
 
-test("AC-8: within a group, to-buy low items, then hand-added, then bought", () => {
+test("AC-8: within a group, low items, then hand-added", () => {
   const list: BuyList = {
-    low: [
-      low("12 oz paper cup", "costco", "10 sleeves", "2026-11-10", [{ date: "2026-11-12", quantity: "2 boxes" }]),
-      low("8 oz paper cup", "costco"),
-      low("toilet paper", "costco"),
-    ],
+    low: [low("12 oz paper cup", "costco", "10 sleeves"), low("8 oz paper cup", "costco"), low("toilet paper", "costco")],
     handAdded: [hand("dish soap", "costco"), hand("napkins", "costco")],
     needsReview: [],
   };
   assert.deepEqual(
     buildBuyListView(list, "2026-11-10", "2026-11-12").groups[0].rows.map((r) => r.item),
-    ["8 oz paper cup", "Toilet paper", "Dish soap", "Napkins", "12 oz paper cup"],
+    ["12 oz paper cup", "8 oz paper cup", "Toilet paper", "Dish soap", "Napkins"],
   );
 });
 
-test("AC-9: a to-buy low row shows its count, and a date line only when counted on another day", () => {
+test("AC-9: a low row shows its count as remaining, and a date line only when counted on another day", () => {
   const list: BuyList = { ...empty, low: [low("8 oz paper cup", "costco", "7 sleeves", "2026-11-10"), low("ice", "costco", "0 bags", "2026-11-03")] };
   const rows = buildBuyListView(list, "2026-11-10", "2026-11-12").groups[0].rows;
-  assert.deepEqual(rows[0], { item: "8 oz paper cup", right: "7 sleeves", note: null, kind: "low" });
-  assert.deepEqual(rows[1], { item: "Ice", right: "0 bags", note: "Counted Nov 3", kind: "low" });
-});
-
-test("AC-10: a bought row lists its purchases in date order", () => {
-  const list: BuyList = {
-    ...empty,
-    low: [
-      low("12 oz paper cup", "costco", "10 sleeves", "2026-11-01", [
-        { date: "2026-11-10", quantity: "1 box" },
-        { date: "2026-11-04", quantity: "2 boxes" },
-      ]),
-    ],
-  };
-  assert.deepEqual(buildBuyListView(list, "2026-11-01", "2026-11-12").groups[0].rows[0], {
-    item: "12 oz paper cup",
-    right: "10 sleeves",
-    note: "Bought Nov 4 · 2 boxes, Nov 10 · 1 box",
-    kind: "bought",
-  });
+  assert.deepEqual(rows[0], { item: "8 oz paper cup", right: "7 sleeves remaining", note: null, kind: "low" });
+  assert.deepEqual(rows[1], { item: "Ice", right: "0 bags remaining", note: "Counted Nov 3", kind: "low" });
 });
 
 test("AC-11: a hand-added row says a la carte, when added, and whether it's in inventory", () => {
@@ -154,18 +116,6 @@ test("AC-11: a hand-added row with a blank or hand-typed date never says Invalid
   assert.equal(note("", true), null);
   assert.equal(note(" ", false), "Not in inventory");
   assert.equal(note("11/24/2026", false), "Added 11/24/2026 · not in inventory");
-});
-
-test("AC-7: all-bought groups sort alphabetically by title, including a no-supplier one", () => {
-  const bought = [{ date: "2026-11-12", quantity: "1 box" }];
-  const list: BuyList = {
-    ...empty,
-    low: [low("x", "", "1 box", "2026-11-10", bought), low("y", "amazon", "1 box", "2026-11-10", bought), low("z", "target", "1 box", "2026-11-10", bought)],
-  };
-  assert.deepEqual(
-    buildBuyListView(list, "2026-11-10", "2026-11-12").groups.map((g) => g.title),
-    ["Amazon", "No supplier yet", "Target"],
-  );
 });
 
 test("AC-12: needs-review entries carry the display name and problem text", () => {

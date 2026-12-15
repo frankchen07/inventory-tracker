@@ -2,30 +2,11 @@ import { PAGE } from "@/app/nav";
 import type { BuyListView, BuyRow } from "@/lib/buy-list-view";
 
 function Row({ row }: { row: BuyRow }) {
-  const bought = row.kind === "bought";
   return (
     <li className="flex items-baseline justify-between gap-3 border-t border-zinc-200 py-3.5">
       <div className="min-w-0 break-words">
-        <span className={`flex items-center gap-1.5 text-[17px] ${bought ? "font-medium text-zinc-600" : "font-semibold"}`}>
-          {bought && (
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="shrink-0 text-blue-700"
-            >
-              <path d="M5 12l5 5 9-10" />
-            </svg>
-          )}
-          {row.item}
-        </span>
-        {row.note && <span className={`block text-sm ${bought ? "text-blue-700" : "text-zinc-600"}`}>{row.note}</span>}
+        <span className="block text-[17px] font-semibold">{row.item}</span>
+        {row.note && <span className="block text-sm text-zinc-600">{row.note}</span>}
       </div>
       <span className={`shrink-0 text-right ${row.kind === "low" ? "text-[17px]" : "text-[15px] text-zinc-600"}`}>{row.right}</span>
     </li>

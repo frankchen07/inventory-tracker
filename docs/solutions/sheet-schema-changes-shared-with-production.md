@@ -24,7 +24,7 @@ chose to work off `inventory` alone; `threshold` stays the running-low line, so 
 before and after any live sheet write, and `cmp` the two.
 
 Related convention, decided in the same work: the buy list goes by the latest count alone.
-Purchases dated on or after an item's count day only label it "bought" until the next count. An
+Purchases dated on or after an item's count day only labelled it "bought" until the next count (labels removed 2026-12-14, see below). An
 earlier version added those purchases to the count, which double-counted anything bought earlier
 on a count day and counted that evening; the next count resets things anyway, so the add was
 dropped. A version that valued monthly usage between counts (start + bought − end) needed a same-day tie rule
@@ -38,6 +38,10 @@ just past the last used header. That made the `location` column insert safe. The
 mattered: the header-name code was deployed to `main` and confirmed live *before* the column went
 in. The other tabs (`recipes`, `products`, orders, `reserve stock`, `purchases`, `a la buy list`)
 are still read by position.
+
+Update, 2026-12-14: the buy list no longer reads `purchases` at all. The "bought" labels were
+confusing (frank: "inventory is just done when it's done"), so an item stays on the list until the
+next count, and a low row's count reads "7 sleeves remaining". Don't bring the labels back.
 
 ## Why it wasn't obvious
 - Code changes reach production only through merge and deploy. Sheet changes reach it instantly.

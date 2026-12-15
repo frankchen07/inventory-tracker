@@ -171,19 +171,14 @@ export async function writeCountColumn(
   await writeCells(colIndex, cells);
 }
 
-const sameItem = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 // threshold is the running-low line: an item shows when its last count is
-// under it, until the next count. Purchases dated on or after that count's day
-// are listed with it so nobody buys it twice; they don't change the count,
-// since the next count picks them up. Items with no count or no threshold
-// just don't show, since not everything gets counted.
+// under it, until the next count. Items with no count or no threshold just
+// don't show, since not everything gets counted.
 export function computeBuyList(
   catalog: CatalogItem[],
   counts: Map<string, string>,
   countDates: Map<string, string | null>,
   buyListRows: BuyListRow[],
-  purchases: PurchaseRow[],
 ): BuyList {
   const list: BuyList = { low: [], handAdded: [], needsReview: [] };
 
@@ -202,12 +197,7 @@ export function computeBuyList(
       list.needsReview.push({ item: c.item, problem: `can't read the threshold "${c.threshold}"` });
       continue;
     }
-    if (counted < threshold) {
-      const boughtSince = purchases
-        .filter((p) => sameItem(p.item, c.item) && p.date >= countDate)
-        .map((p) => ({ date: p.date, quantity: p.quantity.trim() }));
-      list.low.push({ item: c.item, supplier: c.supplier, countText, countDate, boughtSince });
-    }
+    if (counted < threshold) list.low.push({ item: c.item, supplier: c.supplier, countText, countDate });
   }
 
   // Items already showing as low aren't repeated; repeats of a name show once.
@@ -264,8 +254,8 @@ export function planPurchase(
 }
 
 export async function loadBuyList() {
-  const [snapshot, buyListRows, purchases] = await Promise.all([getInventorySnapshot(), getBuyListRows(), getPurchases()]);
-  const list = computeBuyList(snapshot.catalog, snapshot.counts, snapshot.countDates, buyListRows, purchases);
+  const [snapshot, buyListRows] = await Promise.all([getInventorySnapshot(), getBuyListRows()]);
+  const list = computeBuyList(snapshot.catalog, snapshot.counts, snapshot.countDates, buyListRows);
   return { ...snapshot, list };
 }
 

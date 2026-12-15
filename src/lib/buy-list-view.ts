@@ -7,7 +7,7 @@ export interface BuyRow {
   item: string;
   right: string;
   note: string | null;
-  kind: "low" | "hand" | "bought";
+  kind: "low" | "hand";
 }
 
 export interface BuyGroup {
@@ -25,7 +25,6 @@ export interface BuyListView {
 }
 
 const NO_SUPPLIER = "No supplier yet";
-const ORDER: Record<BuyRow["kind"], number> = { low: 0, hand: 1, bought: 2 };
 
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
@@ -35,8 +34,9 @@ function ago(days: number): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-// What / shows: to-buy items first, grouped by supplier, with anything already
-// bought since its count sunk to the bottom so nobody buys it twice.
+// What / shows: everything under its threshold at its last count, plus
+// hand-added items, grouped by supplier. Counts are the only truth: an item
+// stays on the list until the next count says otherwise.
 export function buildBuyListView(list: BuyList, latestDate: string | null, today: string): BuyListView {
   const groups = new Map<string, { title: string; rows: BuyRow[] }>();
   const add = (supplier: string, row: BuyRow) => {
@@ -46,15 +46,10 @@ export function buildBuyListView(list: BuyList, latestDate: string | null, today
     group.rows.push(row);
   };
 
+  // Low items go in before hand-added ones, so each group lists them first.
   for (const l of list.low) {
-    const bought = [...l.boughtSince].sort((a, b) => a.date.localeCompare(b.date));
-    if (bought.length > 0) {
-      const note = `Bought ${bought.map((b) => `${shortDate(b.date)} · ${b.quantity}`).join(", ")}`;
-      add(l.supplier, { item: displayName(l.item), right: l.countText, note, kind: "bought" });
-    } else {
-      const note = l.countDate === latestDate ? null : `Counted ${shortDate(l.countDate)}`;
-      add(l.supplier, { item: displayName(l.item), right: l.countText, note, kind: "low" });
-    }
+    const note = l.countDate === latestDate ? null : `Counted ${shortDate(l.countDate)}`;
+    add(l.supplier, { item: displayName(l.item), right: `${l.countText} remaining`, note, kind: "low" });
   }
   for (const h of list.handAdded) {
     const notes = [h.added.trim() && `Added ${shortDate(h.added)}`, !h.inCatalog && "not in inventory"].filter(Boolean);
@@ -62,17 +57,10 @@ export function buildBuyListView(list: BuyList, latestDate: string | null, today
     add(h.supplier, { item: displayName(h.item), right: "a la carte", note, kind: "hand" });
   }
 
-  const toBuy = (rows: BuyRow[]) => rows.filter((r) => r.kind !== "bought").length;
-  // Groups with something to buy first (named suppliers A-Z, then no supplier),
-  // then groups where everything is bought, A-Z.
-  const rank = (key: string, rows: BuyRow[]) => (toBuy(rows) > 0 ? (key === "" ? 1 : 0) : 2);
-  const ordered = [...groups.entries()].sort(
-    ([ka, a], [kb, b]) => rank(ka, a.rows) - rank(kb, b.rows) || a.title.toLowerCase().localeCompare(b.title.toLowerCase()),
-  );
-
-  const allRows = ordered.flatMap(([, g]) => g.rows);
-  const boughtCount = allRows.length - toBuy(allRows);
-  const headline = `${items(toBuy(allRows))} to buy${boughtCount > 0 ? ` · ${items(boughtCount)} already bought` : ""}`;
+  // Named suppliers A-Z, then no supplier.
+  const ordered = [...groups.entries()]
+    .sort(([ka], [kb]) => Number(ka === "") - Number(kb === "") || ka.localeCompare(kb))
+    .map(([, g]) => ({ title: g.title, status: `${items(g.rows.length)} to buy`, rows: g.rows }));
 
   let banner: BuyListView["banner"] = null;
   let lastCount: string | null = null;
@@ -88,14 +76,10 @@ export function buildBuyListView(list: BuyList, latestDate: string | null, today
   }
 
   return {
-    headline,
+    headline: `${items(list.low.length + list.handAdded.length)} to buy`,
     banner,
     lastCount,
-    groups: ordered.map(([, g]) => {
-      const rows = [...g.rows].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-      const n = toBuy(rows);
-      return { title: g.title, status: n > 0 ? `${items(n)} to buy` : "all bought", rows };
-    }),
+    groups: ordered,
     needsReview: list.needsReview.map((r) => ({ item: displayName(r.item), problem: r.problem })),
   };
 }

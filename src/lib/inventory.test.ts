@@ -22,7 +22,7 @@ test("findCatalogItem matches case- and whitespace-insensitively", () => {
   assert.equal(findCatalogItem(catalog, "oatmilk"), undefined);
 });
 
-test("computeBuyList flags items under threshold by count alone, noting purchases made since", () => {
+test("computeBuyList flags items under threshold by count alone", () => {
   const catalog = [
     { ...item("12 oz paper cup", 2), supplier: "costco", unitConversion: CUPS, threshold: "12 sleeves" },
     { ...item("organic milk", 3), supplier: "costco", unitConversion: MILK, threshold: "8 boxes" },
@@ -54,17 +54,6 @@ test("computeBuyList flags items under threshold by count alone, noting purchase
     ["12 oz pet lid", "2026-11-10"],
     ["napkins", "2026-10-15"],
   ]);
-  const purchases = [
-    // Same day as the count counts as bought since.
-    { date: "2026-11-10", store: "costco", item: "12 oz paper cup", quantity: "1 sleeve", cost: null },
-    { date: "2026-11-12", store: "costco", item: "organic milk", quantity: "2 boxes", cost: null },
-    // A purchase doesn't change the count, so the pet cups stay low, marked bought.
-    { date: "2026-11-11", store: "Costco", item: "12 OZ PET CUP", quantity: "1 box", cost: null },
-    // Before the count, so already in it.
-    { date: "2026-11-09", store: "costco", item: "organic milk", quantity: "5 boxes", cost: null },
-    // Purchase quantities aren't parsed, so loose wording is fine.
-    { date: "2026-11-01", store: "costco", item: "napkins", quantity: "a few packs", cost: null },
-  ];
   const buyRows = [
     { item: "napkins", store: "", added: "2026-11-14", done: false, rowIndex: 2 },
     { item: "blender pitcher", store: "", added: "2026-11-15", done: false, rowIndex: 3 },
@@ -73,13 +62,12 @@ test("computeBuyList flags items under threshold by count alone, noting purchase
     { item: "z-folds", store: "", added: "2026-11-10", done: true, rowIndex: 6 },
   ];
 
-  const list = computeBuyList(catalog, counts, countDates, buyRows, purchases);
-  const bought = (date: string, quantity: string) => ({ date, quantity });
+  const list = computeBuyList(catalog, counts, countDates, buyRows);
   assert.deepEqual(list.low, [
-    { item: "12 oz paper cup", supplier: "costco", countText: "10 sleeves", countDate: "2026-11-10", boughtSince: [bought("2026-11-10", "1 sleeve")] },
-    { item: "organic milk", supplier: "costco", countText: "5 boxes and 1 carton", countDate: "2026-11-10", boughtSince: [bought("2026-11-12", "2 boxes")] },
-    { item: "12 oz pet cup", supplier: "costco", countText: "6 sleeves", countDate: "2026-11-10", boughtSince: [bought("2026-11-11", "1 box")] },
-    { item: "napkins", supplier: "costco", countText: "0 packs", countDate: "2026-10-15", boughtSince: [bought("2026-11-01", "a few packs")] },
+    { item: "12 oz paper cup", supplier: "costco", countText: "10 sleeves", countDate: "2026-11-10" },
+    { item: "organic milk", supplier: "costco", countText: "5 boxes and 1 carton", countDate: "2026-11-10" },
+    { item: "12 oz pet cup", supplier: "costco", countText: "6 sleeves", countDate: "2026-11-10" },
+    { item: "napkins", supplier: "costco", countText: "0 packs", countDate: "2026-10-15" },
   ]);
   assert.deepEqual(list.handAdded, [
     { item: "blender pitcher", supplier: "", added: "2026-11-15", inCatalog: false },
@@ -96,7 +84,7 @@ test("computeBuyList uses the store typed on the buy list, falling back to the i
     { item: "Q-Tip Pads", store: "cvs", added: "2026-11-18", done: false, rowIndex: 4 },
     { item: "napkins", store: "", added: "2026-11-18", done: false, rowIndex: 5 },
   ];
-  const list = computeBuyList(catalog, new Map(), new Map(), buyRows, []);
+  const list = computeBuyList(catalog, new Map(), new Map(), buyRows);
   assert.deepEqual(list.handAdded, [
     { item: "trash bags", supplier: "Costco", added: "2026-11-18", inCatalog: false },
     { item: "paper towels", supplier: "", added: "2026-11-18", inCatalog: false },

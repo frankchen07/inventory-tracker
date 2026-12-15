@@ -19,8 +19,7 @@ Rebuild `/` and `/month` mobile-first. Months become a list with totals that you
 
 ## Definitions
 - **Low item:** an entry in `BuyList.low`.
-- **Bought item:** a low item whose `boughtSince` is non-empty.
-- **To-buy item:** a low item with empty `boughtSince`, or any `BuyList.handAdded` entry.
+- **To-buy item:** any low item or `BuyList.handAdded` entry. Purchases don't take an item off the list; only the next count does.
 - **Latest count date:** `latestDate` from `loadBuyList()`.
 - **Stale:** the latest count date is `STALE_AFTER_DAYS` (7) or more days before today, by `daysBetween`.
 - **Short date:** `shortDate()` in `src/lib/dates.ts`, e.g. "Nov 4".
@@ -35,7 +34,7 @@ Rebuild `/` and `/month` mobile-first. Months become a list with totals that you
 1. `/` opens on the buy list:
    - a header saying how much there is to buy;
    - a stale-count banner when counts are old;
-   - store groups: to-buy items first, bought items sunk to the bottom;
+   - store groups: low items, then hand-added ones;
    - a needs-review section;
    - a small Google Sheet link.
 2. The **Months** tab opens `/month`: every month from the first logged purchase up to now, newest first, each with total, runs and change from the month before.
@@ -45,29 +44,24 @@ Rebuild `/` and `/month` mobile-first. Months become a list with totals that you
 ## Acceptance criteria
 
 ### Buy list `/`
-- **AC-1:** Given 9 to-buy low items, 3 hand-added items and 2 bought items, when `/` loads, then the line under the "Buy list" heading reads `12 items to buy · 2 items already bought`. A count of 1 says `item`, any other count says `items`.
-- **AC-2:** Given 0 bought items, when `/` loads, then that line reads `<N> items to buy` (or `1 item to buy`) with no "already bought" part.
+- **AC-1:** Given 9 low items and 3 hand-added items, when `/` loads, then the line under the "Buy list" heading reads `12 items to buy`. A count of 1 says `item`, any other count says `items`.
+- **AC-2:** Given 1 to-buy item, that line reads `1 item to buy`.
   - Given no low and no hand-added items, it reads `0 items to buy`, and the page shows `Nothing to buy right now.` with no store groups.
 - **AC-3:** Given the latest count date is stale, when `/` loads, then a banner shows `Last count <short date>, <N> days ago` and `Time to count.`
 - **AC-4:** Given the latest count date is not stale, when `/` loads, then there is no banner. A muted line shows `Last count <short date> (<today | 1 day ago | N days ago | dated in the future>)`.
 - **AC-5:** Given no counts recorded at all, when `/` loads, then the banner shows `No counts recorded yet.`
 - **AC-6:** Given items from several suppliers, when `/` loads, then items are grouped by supplier, matched case-insensitively.
   - Each group heading shows the supplier's display name.
-  - On the right, in bold, it shows `<N> items to buy` (`1 item to buy`), or `all bought` when every item in the group is bought.
+  - On the right, in bold, it shows `<N> items to buy` (`1 item to buy`).
   - Items with a blank supplier go in a group headed `No supplier yet`.
-- **AC-7:** Given a mix of groups, when `/` loads, then groups appear in this order:
-  1. Groups with at least one to-buy item: named suppliers alphabetically, case-insensitive, then `No supplier yet`.
-  2. Groups where everything is bought, alphabetically.
+- **AC-7:** Given a mix of groups, when `/` loads, then named suppliers appear alphabetically, case-insensitive, then `No supplier yet`.
 - **AC-8:** Given a group, when `/` loads, then its rows appear in this order:
-  1. To-buy low items, in sheet order.
+  1. Low items, in sheet order.
   2. Hand-added items, in the order added.
-  3. Bought items, in sheet order.
-- **AC-9:** Given a to-buy low item counted on the latest count date, when `/` loads, then its row shows the display name on the left, the count text on the right (e.g. `7 sleeves`) and no second line.
+- **AC-9:** Given a low item counted on the latest count date, when `/` loads, then its row shows the display name on the left, the count text plus ` remaining` on the right (e.g. `7 sleeves remaining`) and no second line.
   - If its count date differs from the latest count date, a second line reads `Counted <short date>`.
   - No threshold is shown.
-- **AC-10:** Given a bought item, when `/` loads, then its row shows a check icon (aria-hidden), the name in muted text and the count text on the right.
-  - A second line reads `Bought <short date> · <quantity>`.
-  - Several purchases are joined with `, `, in date order.
+- **AC-10:** Removed 2026-12-14. There are no bought rows.
 - **AC-11:** Given a hand-added item, when `/` loads, then its row shows `a la carte` on the right.
   - A second line reads `Added <short date>`, followed by ` · not in inventory` when it isn't in the catalog. A blank date drops the `Added` part (leaving `Not in inventory` or no line); a date that isn't a real YYYY-MM-DD day is shown as typed.
 - **AC-12:** Given `needsReview` has entries, when `/` loads, then a section headed `Needs review (<N>)` with the text `Fix these in the sheet.` lists each item with its problem text. It sits after all store groups.
@@ -150,6 +144,10 @@ None.
 - 2026-11-24 (frank: "fix anything else"):
   - A count dated after today reads `Last count <short date> (dated in the future)` (AC-4).
   - A hand-added row with a blank date drops the `Added` part; a date that isn't YYYY-MM-DD is shown as typed (AC-11).
+
+- 2026-12-14 (frank: "inventory is done when it's done"):
+  - The buy list no longer reads purchases. The bought state, check icon, `Bought …` line, `· N items already bought` and `all bought` are gone (AC-1, AC-2, AC-6, AC-7, AC-8, AC-10).
+  - A low row's count reads `7 sleeves remaining`, so it isn't mistaken for how much to buy (AC-9).
 
 ## Build log
 <!-- looper-build-review appends rounds here -->

@@ -275,7 +275,7 @@ const mcpHandler = createMcpHandler(
       {
         title: "Record purchase",
         description:
-          "Log what was bought on one shopping run or delivery to the 'purchases' sheet — this is how the app knows what supplies cost. For catalog items, quantities use the item's packLevels units like a count (e.g. '6 boxes'); anything in needsUnit was not saved — ask which unit was meant and record it again. Things not in the inventory catalog (one-offs) are saved as said and listed in notInCatalog — tell the user, in case one was meant to be a catalog item. cost is the line total off the receipt; ask for it, since the monthly page only adds up entered costs. Buying an item also marks it bought on the buy list until its next count, and closes its hand-added entries. A line matching one already logged (same date, store, item, quantity) is skipped as a likely repeat; if it really was bought twice, confirm with the user and record it again with allowDuplicate.",
+          "Log what was bought on one shopping run or delivery to the 'purchases' sheet — this is how the app knows what supplies cost. For catalog items, quantities use the item's packLevels units like a count (e.g. '6 boxes'); anything in needsUnit was not saved — ask which unit was meant and record it again. Things not in the inventory catalog (one-offs) are saved as said and listed in notInCatalog — tell the user, in case one was meant to be a catalog item. cost is the line total off the receipt; ask for it, since the monthly page only adds up entered costs. Buying an item also closes its hand-added entries on the buy list. A line matching one already logged (same date, store, item, quantity) is skipped as a likely repeat; if it really was bought twice, confirm with the user and record it again with allowDuplicate.",
         inputSchema: z.object({
           date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Purchase date as YYYY-MM-DD. Defaults to today."),
           store: z.string().min(1).describe("Where it was bought, e.g. 'costco'"),
@@ -356,7 +356,7 @@ const mcpHandler = createMcpHandler(
       {
         title: "Get buy list",
         description:
-          "What to buy now: items whose latest count is under their threshold, with that count, its date, and anything already bought since (so it isn't bought twice), plus things added by hand, each with its supplier. Also lists anything that needs fixing in the sheet.",
+          "What to buy now: items whose latest count is under their threshold, with that count and its date, plus things added by hand, each with its supplier. Also lists anything that needs fixing in the sheet.",
         inputSchema: z.object({}),
       },
       async () => {

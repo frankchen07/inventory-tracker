@@ -33,14 +33,11 @@ export interface BuyListRow {
 }
 
 // An item under its threshold at its last count (countText/countDate).
-// boughtSince lists purchases logged on or after that day, shown as "bought"
-// labels until the next count.
 export interface LowItem {
   item: string;
   supplier: string;
   countText: string;
   countDate: string;
-  boughtSince: { date: string; quantity: string }[];
 }
 
 export interface BuyList {
