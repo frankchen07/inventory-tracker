@@ -43,6 +43,11 @@ Update, 2026-12-14: the buy list no longer reads `purchases` at all. The "bought
 confusing (frank: "inventory is just done when it's done"), so an item stays on the list until the
 next count, and a low row's count reads "7 sleeves remaining". Don't bring the labels back.
 
+Update, 2026-12-14 (later): the Months pages, `record_purchase` and the `purchases` tab are gone,
+and the ops rehaul (recipe costing, `recipe lines`, `settings`) was shelved and its branch deleted.
+The deploy-first rule applied in reverse: removal code shipped to `main` before frank deleted the
+`purchases` tab, since deployed `main` read it until then. A la carte rows are now ticked `done` by hand.
+
 ## Why it wasn't obvious
 - Code changes reach production only through merge and deploy. Sheet changes reach it instantly.
   A branch's "schema migration" is really a production change.
@@ -50,6 +55,6 @@ next count, and a low row's count reads "7 sleeves remaining". Don't bring the l
   write, which happens by voice, and nobody sees the result.
 
 ## Pointers
-- `src/lib/sheets.ts` (`CATALOG_HEADERS`, `listDateColumns`, `getOrCreateDateColumn`, the money-tab constants)
-- `src/lib/inventory.ts` (`computeBuyList`, `computeMonthSpend`, `planPurchase`)
+- `src/lib/sheets.ts` (`CATALOG_HEADERS`, `listDateColumns`, `getOrCreateDateColumn`, `BUY_LIST_*`)
+- `src/lib/inventory.ts` (`computeBuyList`, `parseInventoryGrid`)
 - `docs/solutions/verifying-refactors-against-live-sheet.md` covers the snapshot/diff method.

@@ -1,7 +1,5 @@
 import {
   CATALOG_SHEET,
-  PURCHASES_SHEET,
-  PURCHASES_HEADERS,
   BUY_LIST_SHEET,
   BUY_LIST_HEADERS,
   appendRows,
@@ -19,8 +17,6 @@ import type {
   BuyList,
   BuyListRow,
   CatalogItem,
-  MonthSpend,
-  PurchaseRow,
 } from "@/lib/types";
 
 const CATALOG_FIELDS = ["item", "location", "category", "supplier", "unitConversion", "threshold"] as const;
@@ -120,36 +116,13 @@ export async function getInventorySnapshot(): Promise<InventorySnapshot> {
   return { catalog, counts, countDates, history, latestDate: latest.latestDate };
 }
 
-function parseMoney(raw: string): number | null {
-  const n = Number(raw.replace(/[$,\s]/g, ""));
-  return raw.trim() === "" || Number.isNaN(n) ? null : n;
-}
-
-export async function getPurchases(): Promise<PurchaseRow[]> {
-  const rows = await readRows(PURCHASES_SHEET, PURCHASES_HEADERS);
-  return rows.map((r) => ({ date: r.date, store: r.store, item: r.item, quantity: r.quantity, cost: parseMoney(r.cost) }));
-}
-
 export async function getBuyListRows(): Promise<BuyListRow[]> {
   const rows = await readRows(BUY_LIST_SHEET, BUY_LIST_HEADERS);
   return rows.map((r) => ({ item: r.item, store: r.store, added: r.added, done: r.done.trim().toUpperCase() === "TRUE", rowIndex: r._rowIndex }));
 }
 
-export async function addPurchases(rows: Record<(typeof PURCHASES_HEADERS)[number], string>[]): Promise<void> {
-  await appendRows(PURCHASES_SHEET, PURCHASES_HEADERS, rows);
-}
-
 export async function addToBuyList(items: string[], date: string, store: string): Promise<void> {
   await appendRows(BUY_LIST_SHEET, BUY_LIST_HEADERS, items.map((item) => ({ item, added: date, done: "", store })));
-}
-
-// Buying an item closes every open buy-list entry for it.
-export async function markBought(rows: BuyListRow[]): Promise<void> {
-  await writeCells(
-    BUY_LIST_HEADERS.indexOf("done"),
-    rows.map((r) => ({ rowIndex: r.rowIndex, value: "TRUE" })),
-    BUY_LIST_SHEET,
-  );
 }
 
 export const STALE_AFTER_DAYS = 7;
@@ -213,90 +186,8 @@ export function computeBuyList(
   return list;
 }
 
-// Lines already logged with the same date, store, item and quantity are
-// skipped as likely retries unless allowDuplicate. Buy-list rows close for
-// every bought item, skipped ones included, so a retry after a failed close
-// still finishes it. Catalog items in `lines` must already use the catalog's
-// spelling; anything else is matched to buy-list rows ignoring case.
-export function planPurchase(
-  catalog: CatalogItem[],
-  existing: PurchaseRow[],
-  buyListRows: BuyListRow[],
-  lines: { item: string; quantity: string; cost?: number }[],
-  date: string,
-  store: string,
-  allowDuplicate: boolean,
-) {
-  const storeName = store.trim();
-  const isRepeat = (item: string, quantity: string) =>
-    existing.some(
-      (p) =>
-        p.date === date &&
-        p.store.trim().toLowerCase() === storeName.toLowerCase() &&
-        p.item === item &&
-        p.quantity.trim() === quantity,
-    );
-  const skippedAsRepeat = allowDuplicate ? [] : lines.filter((l) => isRepeat(l.item, l.quantity)).map((l) => l.item);
-  const rows = lines
-    .filter((l) => !skippedAsRepeat.includes(l.item))
-    .map((l) => ({
-      date,
-      store: storeName,
-      item: l.item,
-      quantity: l.quantity,
-      cost: l.cost === undefined ? "" : String(l.cost),
-      notes: "",
-    }));
-  const key = (name: string) => name.trim().toLowerCase();
-  const bought = new Set(lines.map((l) => key(l.item)));
-  const close = buyListRows.filter((r) => !r.done && bought.has(key(findCatalogItem(catalog, r.item)?.item ?? r.item)));
-  return { rows, skippedAsRepeat, close };
-}
-
 export async function loadBuyList() {
   const [snapshot, buyListRows] = await Promise.all([getInventorySnapshot(), getBuyListRows()]);
   const list = computeBuyList(snapshot.catalog, snapshot.counts, snapshot.countDates, buyListRows);
   return { ...snapshot, list };
-}
-
-// The calendar month's receipts. Lines with no cost entered are counted as
-// unpriced, not guessed. Lines are taken in date order, so each item's
-// quantities read in the order they were bought.
-export function computeMonthSpend(catalog: CatalogItem[], purchases: PurchaseRow[], month: string): MonthSpend {
-  const result: MonthSpend = { spend: 0, runs: 0, unpricedPurchases: 0, byStore: [], byItem: [] };
-  const stores = new Map<string, { store: string; spend: number; unpriced: number; lines: number; days: Set<string> }>();
-  const items = new Map<string, { item: string; spend: number; unpriced: number; quantities: string[] }>();
-  const runs = new Set<string>();
-
-  const inMonth = purchases.filter((p) => p.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
-  for (const p of inMonth) {
-    const storeKey = p.store.trim().toLowerCase();
-    runs.add(`${p.date}|${storeKey}`);
-    const name = findCatalogItem(catalog, p.item)?.item ?? p.item.trim();
-    const store = stores.get(storeKey) ?? { store: p.store.trim(), spend: 0, unpriced: 0, lines: 0, days: new Set<string>() };
-    const line = items.get(name.toLowerCase()) ?? { item: name, spend: 0, unpriced: 0, quantities: [] };
-    stores.set(storeKey, store);
-    items.set(name.toLowerCase(), line);
-    store.days.add(p.date);
-    store.lines++;
-    line.quantities.push(p.quantity.trim());
-
-    if (p.cost === null) {
-      result.unpricedPurchases++;
-      store.unpriced++;
-      line.unpriced++;
-    } else {
-      result.spend += p.cost;
-      store.spend += p.cost;
-      line.spend += p.cost;
-    }
-  }
-  result.runs = runs.size;
-  result.byStore = [...stores.values()]
-    .map(({ days, ...s }) => ({ ...s, runs: days.size }))
-    .sort((a, b) => b.spend - a.spend);
-  // Highest spend first; items with no priced line at all go last.
-  const unpricedOnly = (i: { unpriced: number; quantities: string[] }) => (i.unpriced === i.quantities.length ? 1 : 0);
-  result.byItem = [...items.values()].sort((a, b) => b.spend - a.spend || unpricedOnly(a) - unpricedOnly(b));
-  return result;
 }

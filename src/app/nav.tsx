@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-type Section = "buy" | "months" | "production";
+type Section = "buy" | "production";
 
 const ICON = {
   width: 22,
@@ -26,17 +26,6 @@ const LINKS: { href: string; label: string; section: Section; icon: React.ReactN
     ),
   },
   {
-    href: "/month",
-    label: "Months",
-    section: "months",
-    icon: (
-      <svg {...ICON}>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M3 10h18M8 3v4M16 3v4" />
-      </svg>
-    ),
-  },
-  {
     href: "/production",
     label: "Production",
     section: "production",
@@ -56,7 +45,7 @@ export function Nav({ current }: { current: Section }) {
       aria-label="Pages"
       className="fixed inset-x-0 bottom-0 z-10 border-t border-zinc-200 bg-zinc-50 font-sans lg:static lg:border-b lg:border-t-0"
     >
-      <div className="mx-auto grid max-w-[1100px] grid-cols-3 lg:flex lg:gap-1 lg:px-4">
+      <div className="mx-auto grid max-w-[1100px] grid-cols-2 lg:flex lg:gap-1 lg:px-4">
         {LINKS.map((link) => {
           const active = link.section === current;
           return (

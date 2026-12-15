@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalogColumns, computeBuyList, computeMonthSpend, findCatalogItem, parseInventoryGrid, planPurchase } from "@/lib/inventory";
+import { catalogColumns, computeBuyList, findCatalogItem, parseInventoryGrid } from "@/lib/inventory";
 import type { CatalogItem } from "@/lib/types";
 
 const item = (name: string, rowIndex: number): CatalogItem => ({
@@ -91,66 +91,6 @@ test("computeBuyList uses the store typed on the buy list, falling back to the i
     { item: "q-tip pads", supplier: "cvs", added: "2026-11-18", inCatalog: true },
     { item: "napkins", supplier: "costco", added: "2026-11-18", inCatalog: true },
   ]);
-});
-
-test("planPurchase skips exact repeats but still closes their buy-list rows, so a retry finishes the job", () => {
-  const catalog = [item("napkins", 2), item("oat milk", 3)];
-  const existing = [{ date: "2026-11-16", store: "Costco", item: "napkins", quantity: "1 pack", cost: null }];
-  const buyRows = [
-    { item: "Napkins", store: "", added: "2026-11-14", done: false, rowIndex: 2 },
-    { item: "oat milk", store: "", added: "2026-11-14", done: true, rowIndex: 3 },
-    { item: "Blender Pitcher ", store: "", added: "2026-11-15", done: false, rowIndex: 4 },
-  ];
-  const lines = [
-    { item: "napkins", quantity: "1 pack" },
-    { item: "oat milk", quantity: "6 boxes", cost: 90 },
-    { item: "blender pitcher", quantity: "1", cost: 25 },
-  ];
-  const plan = planPurchase(catalog, existing, buyRows, lines, "2026-11-16", "costco", false);
-  assert.deepEqual(plan.rows, [
-    { date: "2026-11-16", store: "costco", item: "oat milk", quantity: "6 boxes", cost: "90", notes: "" },
-    { date: "2026-11-16", store: "costco", item: "blender pitcher", quantity: "1", cost: "25", notes: "" },
-  ]);
-  assert.deepEqual(plan.skippedAsRepeat, ["napkins"]);
-  assert.deepEqual(plan.close.map((r) => r.rowIndex), [2, 4]);
-
-  const again = planPurchase(catalog, existing, buyRows, lines, "2026-11-16", "costco", true);
-  assert.deepEqual(again.rows.map((r) => r.item), ["napkins", "oat milk", "blender pitcher"]);
-  assert.deepEqual(again.skippedAsRepeat, []);
-});
-
-test("computeMonthSpend totals the calendar month's receipt costs by store and item", () => {
-  const catalog = [item("oat milk", 2), item("napkins", 3), item("matcha", 4)];
-  const purchases = [
-    { date: "2026-11-05", store: "costco", item: "Oat Milk", quantity: "6 boxes", cost: 90 },
-    { date: "2026-11-05", store: "Costco", item: "napkins", quantity: "1 pack", cost: 18 },
-    { date: "2026-11-12", store: "costco", item: "matcha", quantity: "1 bag", cost: null },
-    { date: "2026-11-27", store: "costco", item: "oat milk", quantity: "2 boxes", cost: 30 },
-    { date: "2026-11-28", store: "amazon", item: "blender pitcher", quantity: "1", cost: 25 },
-    { date: "2026-10-30", store: "costco", item: "oat milk", quantity: "1 box", cost: 15 },
-    { date: "2026-12-01", store: "costco", item: "oat milk", quantity: "1 box", cost: 15 },
-  ];
-
-  const m = computeMonthSpend(catalog, purchases, "2026-11");
-  assert.equal(m.spend, 163);
-  assert.equal(m.unpricedPurchases, 1);
-  // costco 11-05 (either case), costco 11-12, costco 11-27, amazon 11-28.
-  assert.equal(m.runs, 4);
-  assert.deepEqual(m.byStore, [
-    { store: "costco", spend: 138, unpriced: 1, lines: 4, runs: 3 },
-    { store: "amazon", spend: 25, unpriced: 0, lines: 1, runs: 1 },
-  ]);
-  assert.deepEqual(m.byItem, [
-    { item: "oat milk", spend: 120, unpriced: 0, quantities: ["6 boxes", "2 boxes"] },
-    { item: "blender pitcher", spend: 25, unpriced: 0, quantities: ["1"] },
-    { item: "napkins", spend: 18, unpriced: 0, quantities: ["1 pack"] },
-    { item: "matcha", spend: 0, unpriced: 1, quantities: ["1 bag"] },
-  ]);
-});
-
-test("computeMonthSpend with no purchases in the month", () => {
-  const m = computeMonthSpend([], [], "2026-09");
-  assert.deepEqual(m, { spend: 0, runs: 0, unpricedPurchases: 0, byStore: [], byItem: [] });
 });
 
 test("parseInventoryGrid finds columns by header name, so a location column can sit anywhere", () => {

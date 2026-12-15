@@ -4,50 +4,20 @@ import { safeEqual } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import {
   addCatalogItem,
-  addPurchases,
   addToBuyList,
   findCatalogItem,
   getBuyListRows,
   getCatalog,
   getInventorySnapshot,
-  getPurchases,
   loadBuyList,
-  markBought,
-  planPurchase,
   writeCountColumn,
   writeThreshold,
 } from "@/lib/inventory";
 import { addOneOffOrder, findOrderItem, getProducts, getRecipes, orderUnitProblem } from "@/lib/production";
-import type { CatalogItem } from "@/lib/types";
 import { checkThreshold, isSuspiciousChange, parseConversion, parseReportedQuantity } from "@/lib/unit-conversion";
 
 function result(payload: object, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(payload) }], isError };
-}
-
-// Catalog items get the catalog's spelling and must have a quantity that
-// converts (a mis-heard unit is reported back, never saved). Anything not in
-// the catalog passes through as said and is listed in notInCatalog, so Claude
-// can check it wasn't a mis-heard catalog item.
-function resolveLines<T extends { item: string; quantity: string }>(catalog: CatalogItem[], lines: T[]) {
-  const matched: T[] = [];
-  const notInCatalog: string[] = [];
-  const needsUnit: { item: string; quantity: string; units: string[] }[] = [];
-  for (const line of lines) {
-    const match = findCatalogItem(catalog, line.item);
-    if (!match) {
-      notInCatalog.push(line.item.trim());
-      matched.push({ ...line, item: line.item.trim(), quantity: line.quantity.trim() });
-      continue;
-    }
-    const levels = parseConversion(match.unitConversion);
-    if (parseReportedQuantity(line.quantity, levels) === null) {
-      needsUnit.push({ item: match.item, quantity: line.quantity, units: levels.map((l) => l.unit) });
-      continue;
-    }
-    matched.push({ ...line, item: match.item, quantity: line.quantity.trim() });
-  }
-  return { matched, notInCatalog, needsUnit };
 }
 
 const mcpHandler = createMcpHandler(
@@ -271,59 +241,11 @@ const mcpHandler = createMcpHandler(
     );
 
     server.registerTool(
-      "record_purchase",
-      {
-        title: "Record purchase",
-        description:
-          "Log what was bought on one shopping run or delivery to the 'purchases' sheet — this is how the app knows what supplies cost. For catalog items, quantities use the item's packLevels units like a count (e.g. '6 boxes'); anything in needsUnit was not saved — ask which unit was meant and record it again. Things not in the inventory catalog (one-offs) are saved as said and listed in notInCatalog — tell the user, in case one was meant to be a catalog item. cost is the line total off the receipt; ask for it, since the monthly page only adds up entered costs. Buying an item also closes its hand-added entries on the buy list. A line matching one already logged (same date, store, item, quantity) is skipped as a likely repeat; if it really was bought twice, confirm with the user and record it again with allowDuplicate.",
-        inputSchema: z.object({
-          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Purchase date as YYYY-MM-DD. Defaults to today."),
-          store: z.string().min(1).describe("Where it was bought, e.g. 'costco'"),
-          items: z
-            .array(
-              z.object({
-                item: z.string().describe("Catalog item name, or what was bought if it's a one-off"),
-                quantity: z.string().describe("Amount in the item's units, e.g. '6 boxes'"),
-                cost: z.number().nonnegative().optional().describe("Line total in dollars off the receipt"),
-              }),
-            )
-            .min(1),
-          allowDuplicate: z.boolean().optional().describe("Only after the user confirms a repeat purchase"),
-        }),
-      },
-      async ({ date, store, items, allowDuplicate }) => {
-        const [catalog, buyListRows, existing] = await Promise.all([getCatalog(), getBuyListRows(), getPurchases()]);
-        const targetDate = date ?? todayISO();
-        const { matched, notInCatalog, needsUnit } = resolveLines(catalog, items);
-        const { rows, skippedAsRepeat, close } = planPurchase(
-          catalog,
-          existing,
-          buyListRows,
-          matched,
-          targetDate,
-          store,
-          allowDuplicate ?? false,
-        );
-        if (rows.length > 0) await addPurchases(rows);
-        if (close.length > 0) await markBought(close);
-
-        return result({
-          date: targetDate,
-          written: rows.map((r) => r.item),
-          ...(notInCatalog.length > 0 && { notInCatalog }),
-          ...(needsUnit.length > 0 && { needsUnit }),
-          ...(skippedAsRepeat.length > 0 && { skippedAsRepeat }),
-          ...(close.length > 0 && { closedOnBuyList: close.map((r) => r.item) }),
-        });
-      },
-    );
-
-    server.registerTool(
       "add_to_buy_list",
       {
         title: "Add to buy list",
         description:
-          "Put things on the buy list (e.g. 'we're low on napkins', 'get a new blender pitcher'). No count needed. Catalog items are saved with the catalog's spelling; anything else is saved as said and listed in notInCatalog — tell the user, in case one was meant to be a catalog item. Pass store if the user says where to get them; otherwise the inventory supplier is used. Items already open on the list are skipped. Logging the purchase later with record_purchase closes them.",
+          "Put things on the buy list (e.g. 'we're low on napkins', 'get a new blender pitcher'). No count needed. Catalog items are saved with the catalog's spelling; anything else is saved as said and listed in notInCatalog — tell the user, in case one was meant to be a catalog item. Pass store if the user says where to get them; otherwise the inventory supplier is used. Items already open on the list are skipped. Once bought, someone ticks done in the sheet.",
         inputSchema: z.object({
           items: z.array(z.string().min(1)).min(1).describe("Item names, e.g. ['napkins', 'dish soap']"),
           store: z.string().optional().describe("Where to buy all of these, e.g. 'costco'. Leave out if not said."),

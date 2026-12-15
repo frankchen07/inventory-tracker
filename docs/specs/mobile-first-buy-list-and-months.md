@@ -69,6 +69,8 @@ Rebuild `/` and `/month` mobile-first. Months become a list with totals that you
   - It points at the spreadsheet's `/edit` URL with `target="_blank"` and `rel="noopener noreferrer"`.
 
 ### Months list `/month`
+**Removed 2026-12-14** with the `purchases` tab. AC-14 to AC-27 are kept below as history only.
+
 - **AC-14:** Given purchases dated in Sep, Oct and Nov 2026 and today is 2026-11-18, when `/month` loads, then it lists `November 2026`, `October 2026` and `September 2026`, in that order.
   - The `/month` page has no prev/next or month buttons.
 - **AC-15:** Given the months listed, then they run from the earliest purchase month to the later of the current month and the latest purchase month.
@@ -100,7 +102,7 @@ Rebuild `/` and `/month` mobile-first. Months become a list with totals that you
 
 ### Navigation and layout
 - **AC-28:** Given a mobile viewport on `/`, `/month`, `/month/<m>` or `/production`, then a tab bar is fixed to the bottom of the viewport.
-  - Its links are `Buy list` (`/`), `Months` (`/month`) and `Production` (`/production`).
+  - Its links are `Buy list` (`/`) and `Production` (`/production`). (Months removed 2026-12-14.)
   - The current section's link has `aria-current="page"`. Months counts as current on month detail; Production is current on `/production`.
   - Scrolled to the bottom, the last content element is fully visible above the bar.
 - **AC-29:** Given a desktop viewport on those pages, then the same three links appear in a bar at the top, and no bottom bar shows.
@@ -148,6 +150,8 @@ None.
 - 2026-12-14 (frank: "inventory is done when it's done"):
   - The buy list no longer reads purchases. The bought state, check icon, `Bought …` line, `· N items already bought` and `all bought` are gone (AC-1, AC-2, AC-6, AC-7, AC-8, AC-10).
   - A low row's count reads `7 sleeves remaining`, so it isn't mistaken for how much to buy (AC-9).
+- 2026-12-14 (frank: "delete months tab as well"):
+  - `/month`, `/month/YYYY-MM`, `record_purchase` and the `purchases` tab are gone (AC-14 to AC-27). The tab bar is Buy list · Production (AC-28).
 
 ## Build log
 <!-- looper-build-review appends rounds here -->

@@ -39,13 +39,7 @@ export const ORDERS_HEADERS = ["date", "customer", "item", "quantity", "quantity
 export const RESERVE_STOCK_SHEET = "reserve stock";
 export const RESERVE_STOCK_HEADERS = ["entity", "entityType", "amt", "amtUnit"] as const;
 
-// Money tracking for the inventory side. Separate tabs rather than extra
-// columns on "inventory", whose columns after threshold are all read as
-// count dates.
-export const PURCHASES_SHEET = "purchases";
-export const PURCHASES_HEADERS = ["date", "store", "item", "quantity", "cost", "notes"] as const;
-
-// Eyeballed items someone flagged to buy; done is TRUE once bought. store is
+// Eyeballed items someone flagged to buy; done is ticked by hand once bought. store is
 // where to get it; blank falls back to the inventory supplier.
 export const BUY_LIST_SHEET = "a la buy list";
 export const BUY_LIST_HEADERS = ["item", "added", "done", "store"] as const;

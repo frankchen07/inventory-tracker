@@ -12,17 +12,6 @@ export interface CatalogItem {
   rowIndex: number;
 }
 
-// A catalog item currently below its threshold.
-// "purchases" tab row. quantity is in the item's own units like a count;
-// cost is the receipt total for the line, null when not entered.
-export interface PurchaseRow {
-  date: string;
-  store: string;
-  item: string;
-  quantity: string;
-  cost: number | null;
-}
-
 // "a la buy list" tab row: an eyeballed item someone flagged to buy.
 export interface BuyListRow {
   item: string;
@@ -44,16 +33,6 @@ export interface BuyList {
   low: LowItem[];
   handAdded: { item: string; supplier: string; added: string; inCatalog: boolean }[];
   needsReview: { item: string; problem: string }[];
-}
-
-// The calendar month's receipts; lines with no cost entered are counted in
-// `unpriced`, not guessed.
-export interface MonthSpend {
-  spend: number;
-  runs: number;
-  unpricedPurchases: number;
-  byStore: { store: string; spend: number; unpriced: number; lines: number; runs: number }[];
-  byItem: { item: string; spend: number; unpriced: number; quantities: string[] }[];
 }
 
 // "recipes" sheet: a batch process (brewing, roasting) and what it yields.
